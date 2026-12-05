@@ -11,8 +11,8 @@ Bu rapor yalnızca `seyfullahbilgic/nGoServer-community` içindir. Özgün priva
 - Repo `LICENSE` metni GPL v3 metnidir; SPDX tanımı `GPL-3.0-only` olarak kullanılmıştır. Önceki `GPL-3.0-or-later` ibaresi lisans metninin vermediği ek bir izin olduğundan kaldırılmıştır.
 - JumpServer upstream repository GPL-3.0 olarak tanımlıdır. Resmî FIT2CLOUD Community lisans koşulları, ürün adı, logo ve ilgili görsellerin yazılı izin olmadan kullanımını kısıtlayan hükümler içeriyor. Bu repoda upstream kodu veya logo/görsel yoktur. README ve Compose, çalışma bağımlılığını tanımlamak için JumpServer ürün/imaj adlarını kullanıyor. Bunun yayın bağlamındaki marka kullanımına uygunluğu hukuken netleştirilmedi; kamuya açmadan önce FIT2CLOUD'tan yazılı izin veya nitelikli hukuk değerlendirmesi gerekir.
 - İmaj kullanımı, image katmanlarını dağıtmaktan ayrıdır: Compose yayıncı registry'sinden doğrudan pull eder; repo image katmanı, tarball veya binary barındırmaz. Son kullanıcının imajı çekip çalıştırma şartları ayrıca upstream koşullarına tabidir.
-- Runtime digest ve bilinen upstream kaynakları `THIRD_PARTY_LICENSES.md` içinde listelenmiştir. Yerel Syft 1.57.2 CycloneDX çıktıları yedi image için üretildi; yaklaşık 39.272 bileşen kaydı içinde 1.136 kayıtta lisans metadata'sı vardı. Bu araç metadata kapsamı, lisansların yalnızca %2.9'unu açıkça belirtiyor; eksik kalanlar lisanssız olduğu anlamına gelmez. CI artifact'ları oluşmalı ve bileşen/notice incelemesi yapılmalı; şu an lisans tamlığı doğrulanmış sayılmaz.
-- Kaynak ağacında ve yeni repo Git geçmişinde JumpServer vendored kaynak, XPack kodu/artifact'ı veya lisans kilidi aşma mekanizması, JDBC arşivi ve marka görseli bulunmadığı önceki bağımsız kaynak incelemesinde kaydedilmiştir. Bu dalda ayrıca history/path taraması bekliyor.
+- Runtime digest ve bilinen upstream kaynakları `THIRD_PARTY_LICENSES.md` içinde listelenmiştir. Yerel Syft 1.57.2 CycloneDX çıktıları yedi image için üretildi; yaklaşık 39.272 bileşen kaydı içinde 1.136 kayıtta lisans metadata'sı vardı. Bu araç metadata kapsamı yaklaşık %2.9; eksik kayıtlar lisanssızlık anlamına gelmez. CI SBOM artifact'ları üretildi; bileşen/notice incelemesi yapılmadığından lisans envanteri tamamlanmış sayılmaz.
+- Bu repo Git geçmişi ve release branch path listesi denetlendi: JumpServer vendored source, XPack kodu/artifact'ı veya lisans kilidi aşma mekanizması, JDBC arşivi, marka görseli, image tarball'ı ya da binary path'i yok. Gitleaks tüm Git commit geçmişini de taradı ve bulgu vermedi. Bu, özgün private repo'nun geçmişi için bir temizlik/uygunluk iddiası değildir.
 
 ## Sabitlenmiş runtime imajları
 
@@ -75,7 +75,8 @@ Workflow'un gerçek job adları: `Experimental Magnus tests`, `Compose smoke tes
 
 - Önceden `main` üzerindeki `Community checks` run'ları `47527752247` ve `47527655380` başarılıydı.
 - PR run `47530346975` (6a523cb): Magnus tests/build **pass**, Compose smoke **pass**, Security scans **pass**, Dependency Review **skipped** (private plan), Image security and SBOM **fail** (HIGH/CRITICAL bulgular nedeniyle); SBOM ve scan raporu artifact'ları üretildi.
-- Son rapor değişikliklerini içeren commit `c8a4a8a` için yeni run `47530529853` çalışıyordu; son SHA'nın tamamlanmış sonucu ayrıca doğrulanmalıdır.
+- PR run `47530529853` (c8a4a8a): Magnus tests/build **pass**, Compose smoke **pass**, Security scans **pass**, Dependency Review **skipped**, Image security and SBOM **fail** (HIGH/CRITICAL); SBOM ve scan raporu artifact'ları üretildi.
+- En son tamamlanan run `47531234319` (a399654): Magnus tests/build **pass**, Compose smoke **pass**, Security scans **pass**, Dependency Review **skipped**, Image security and SBOM **fail** (1,222 HIGH / 46 CRITICAL). CycloneDX SBOM ve Trivy JSON raporları upload edildi; bu run, rapor metnini düzelten doc-only commit'ten hemen önce tamamlandı.
 - Dependabot alerts ve security updates API üzerinden etkinleştirildi. Private repo alerts endpoint'i 204 döndürdü.
 - Private repo branch protection ayarı GitHub Free planında API 403 ile reddedildi: Pro'ya yükseltme veya repository'yi public yapma uyarısı. Secret scanning/push protection etkinleştirme API'si HTTP 422 `Secret scanning is not available for this repository` yanıtı verdi. Ücretli özellikleri public olmadan etkinleştirilmiş gibi göstermiyoruz.
 - GitHub `Dependency Review` action bu private repo'da çalıştırılınca `Dependency review is not supported on this repository` hatası verdi; mevcut plan Advanced Security/dependency graph erişimi sağlamıyor. Workflow job'ı private görünürlükte skip edilecek, public PR'de etkin olacak. Private PR'deki Go vuln scan ve Trivy vuln scan ayrı kontrollerdir; bu, GitHub Dependency Review'in yerine geçtiği anlamına gelmez.
@@ -83,7 +84,7 @@ Workflow'un gerçek job adları: `Experimental Magnus tests`, `Compose smoke tes
 
 ## Kapsam
 
-Yayınlanabilir kaynak adayı: GPLv3-orijinal Compose/env template ve deneysel Magnus prototipi. İmajlar upstream registry'den operatör tarafından çekilir; bu proje image dağıtmaz. XPack, vendored upstream, JDBC, logo ve binary yoktur. Magnus üretime hazır kabul edilmez. SSH/RDP erişimi, session recording ve audit test edildi olarak belgelenmez.
+Yayınlanabilir kaynak adayı: GPL-3.0-only Compose/env template ve deneysel Magnus prototipi. İmajlar upstream registry'den operatör tarafından çekilir; bu proje image dağıtmaz. XPack, vendored upstream, JDBC, logo ve binary yoktur. Magnus üretime hazır kabul edilmez. SSH/RDP erişimi, session recording ve audit test edildi olarak belgelenmez.
 
 ## Kesin yayın engelleri ve kapatma ölçütü
 
