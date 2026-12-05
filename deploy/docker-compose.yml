@@ -108,7 +108,7 @@ services:
     restart: unless-stopped
 
   chen:
-    image: jumpserver/chen:v4.10.20-ce@sha256:2478e64d1633a02d46cede3804cd28a13bb7aebec7db74b56722b2c8f313f540
+    image: jumpserver/chen:v5.2.1-ce@sha256:b465c9b86a5e9d2b266f325d382fe0d882cdadb86842d26fc52552334ec884fb
     environment:
       CORE_HOST: http://core:8080
       BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:?Generate BOOTSTRAP_TOKEN before starting Compose}
