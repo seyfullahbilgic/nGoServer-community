@@ -27,6 +27,18 @@ func TestPacketRoundTrip(t *testing.T) {
 	}
 }
 
+func TestPacketLengthEncoding(t *testing.T) {
+	payload := bytes.Repeat([]byte{0x5a}, 0x12345)
+	var buf bytes.Buffer
+	if err := WritePacket(&buf, &Packet{Seq: 9, Payload: payload}); err != nil {
+		t.Fatalf("WritePacket: %v", err)
+	}
+	header := buf.Bytes()[:4]
+	if !bytes.Equal(header, []byte{0x45, 0x23, 0x01, 9}) {
+		t.Fatalf("header = %v, expected little-endian length and sequence", header)
+	}
+}
+
 func TestCommandParse(t *testing.T) {
 	// COM_QUERY (0x03) + SQL metni
 	p := &Packet{Seq: 0, Payload: append([]byte{ComQuery}, []byte("SELECT 1")...)}

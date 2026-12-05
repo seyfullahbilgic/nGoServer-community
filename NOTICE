@@ -1,3 +1,7 @@
-nGoServer Community is an independent project and is not an official JumpServer or FIT2CLOUD product.
+nGoServer Community is an independent project and is not an official JumpServer or FIT2CLOUD product. It is not sponsored, supported, or endorsed by those organizations.
 
-The Compose deployment references official JumpServer Community images. JumpServer source code and image contents are not vendored here. Product names identify upstream services. No affiliation or endorsement is implied.
+JumpServer is published by FIT2CLOUD. The upstream JumpServer source repository identifies its license as GNU GPL version 3 and carries the copyright notice “Copyright (c) 2014-2026 FIT2CLOUD”. No JumpServer source code or image layer is redistributed in this repository. Runtime image tags and registry digests are listed in THIRD_PARTY_LICENSES.md and their publisher notices apply to users who pull those images.
+
+JumpServer and FIT2CLOUD names and marks belong to their respective rights holders. This repository includes no upstream logo or branded graphic. Product names appear only to identify the runtime services used by the Compose configuration. This notice does not grant rights to upstream marks or artwork.
+
+The original deployment configuration and experimental Magnus prototype in this repository are licensed under GPL-3.0-only; see LICENSE.

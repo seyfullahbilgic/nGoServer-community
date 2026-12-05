@@ -42,7 +42,9 @@ func WritePacket(w io.Writer, p *Packet) error {
 	if n > MaxPayload {
 		return fmt.Errorf("mysqlproto: payload çok büyük (%d > %d)", n, MaxPayload)
 	}
-	header := []byte{byte(n), byte(n >> 8), byte(n >> 16), p.Seq}
+	// Length is bounded above by MaxPayload, but mask each byte explicitly so
+	// the little-endian protocol encoding is visibly limited to 0..255.
+	header := []byte{byte(n & 0xff), byte((n >> 8) & 0xff), byte(n >> 16), p.Seq}
 	if _, err := w.Write(header); err != nil {
 		return err
 	}
