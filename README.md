@@ -1,7 +1,7 @@
 # nGoServer Community
 
 [![Community checks](https://github.com/seyfullahbilgic/nGoServer-community/actions/workflows/ci.yml/badge.svg)](https://github.com/seyfullahbilgic/nGoServer-community/actions/workflows/ci.yml)
-[![Security](https://img.shields.io/badge/security-scanned-informational)](SECURITY.md)
+[![Security policy](https://img.shields.io/badge/security-policy-informational)](SECURITY.md)
 [![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/seyfullahbilgic/nGoServer-community?include_prereleases&label=release)](https://github.com/seyfullahbilgic/nGoServer-community/releases)
 
