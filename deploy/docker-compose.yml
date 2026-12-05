@@ -90,7 +90,7 @@ services:
     restart: unless-stopped
 
   lion:
-    image: jumpserver/lion:v4.10.20-ce@sha256:dd52f7951219cf49ce2471937c190325a75fa446d973c710b078ce14982fd0f9
+    image: jumpserver/lion:v4.10.22-ce@sha256:087b07c4b625fa7c3ede8f59e4f2ca9fda2ec57dbad2daa855a7c7f5b9aa78b8
     environment:
       CORE_HOST: http://core:8080
       BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:?Generate BOOTSTRAP_TOKEN before starting Compose}
