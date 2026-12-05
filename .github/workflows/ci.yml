@@ -13,8 +13,8 @@ jobs:
     name: Experimental Magnus tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.26.x'
       - run: go test ./...
@@ -26,7 +26,7 @@ jobs:
     name: Compose smoke test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Configure and start
         working-directory: deploy
         run: |
@@ -50,3 +50,88 @@ jobs:
         if: always()
         working-directory: deploy
         run: test ! -f .env || docker compose down --volumes --remove-orphans
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.26.x'
+      - name: Install pinned scanners
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+      - name: Scan history and working tree for secrets
+        run: "$(go env GOPATH)/bin/gitleaks git --redact --verbose"
+      - name: Scan Magnus with gosec
+        working-directory: enterprise/connectors/magnus
+        run: "$(go env GOPATH)/bin/gosec ./..."
+      - name: Scan Magnus dependencies with govulncheck
+        working-directory: enterprise/connectors/magnus
+        run: "$(go env GOPATH)/bin/govulncheck ./..."
+      - name: Pull pinned official Trivy image
+        run: docker pull aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7
+      - name: Scan source dependencies and secrets
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$GITHUB_WORKSPACE:/work" aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7 fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 /work
+      - name: Scan Compose configuration
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$GITHUB_WORKSPACE:/work" aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7 config --severity HIGH,CRITICAL --exit-code 1 /work/deploy
+
+  dependency-review:
+    name: Dependency Review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4
+        with:
+          fail-on-severity: high
+
+  image-security-and-sbom:
+    name: Image security and SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install pinned Syft and pull pinned official Trivy image
+        run: |
+          curl -fsSLo /tmp/syft.deb https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.deb
+          echo '6506f83726ac716122d2a78cb1b8ed525fb366c145ad94a25ceb9ded2470cb9e  /tmp/syft.deb' | sha256sum --check --strict
+          sudo dpkg -i /tmp/syft.deb
+          docker pull aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7
+      - name: Generate CycloneDX SBOMs and scan immutable runtime images
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sbom
+          images=(
+            'postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37'
+            'redis:7-bookworm@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738'
+            'jumpserver/core:v4.10.20-ce@sha256:15d84c08d088a54a2b8a1442f317ae66dd5b68a1183e4cd077e3d6819d1c64d7'
+            'jumpserver/koko:v4.10.20-ce@sha256:d73c38774599dee3e0ace1d0195263c5ea8f73d9e44864d647f7f632d6d5f5f7'
+            'jumpserver/lion:v4.10.20-ce@sha256:dd52f7951219cf49ce2471937c190325a75fa446d973c710b078ce14982fd0f9'
+            'jumpserver/chen:v4.10.20-ce@sha256:2478e64d1633a02d46cede3804cd28a13bb7aebec7db74b56722b2c8f313f540'
+            'jumpserver/web:v4.10.20-ce@sha256:661fd307cca43b9ec2751049593d49de888f70e93e4c7d4d129644f7f36d55f0'
+          )
+          for image in "${images[@]}"; do
+            name=${image%%:*}
+            safe=${name//\//-}
+            docker pull "$image"
+            syft "$image" -o cyclonedx-json="sbom/${safe}.cdx.json"
+          done
+          for image in "${images[@]}"; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/" aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7 image --severity HIGH,CRITICAL --exit-code 1 "$image"
+          done
+      - name: Upload CycloneDX SBOMs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: runtime-image-sboms
+          path: sbom/*.cdx.json
+          if-no-files-found: warn
+          retention-days: 90

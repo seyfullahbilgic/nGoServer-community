@@ -1,6 +1,11 @@
 # nGoServer Community
 
-An independent Compose deployment and integration project using official JumpServer Community container images. JumpServer source code is not vendored here.
+[![Community checks](https://github.com/seyfullahbilgic/nGoServer-community/actions/workflows/ci.yml/badge.svg)](https://github.com/seyfullahbilgic/nGoServer-community/actions/workflows/ci.yml)
+[![Security](https://img.shields.io/badge/security-scanned-informational)](SECURITY.md)
+[![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/seyfullahbilgic/nGoServer-community?include_prereleases&label=release)](https://github.com/seyfullahbilgic/nGoServer-community/releases)
+
+An independent Compose deployment and integration project using upstream-published JumpServer Community container images. JumpServer source code is not vendored here. This project is not an official JumpServer product and is not sponsored, supported, or endorsed by JumpServer or FIT2CLOUD.
 
 ## Architecture
 
@@ -40,19 +45,19 @@ Stop with docker compose down. Use --volumes only when intentionally removing lo
 
 ## Feature status
 
-The deployment runs official upstream images. CI checks Compose startup, health endpoints, gateway restart and browser dashboard access. Target SSH/RDP connectivity and end-to-end session audit are not covered by CI.
+The deployment runs upstream-published images pinned to immutable registry digests. CI checks Compose startup, health endpoints, gateway restart and HTTP dashboard delivery. Target SSH/RDP connectivity, authenticated login, session recording and end-to-end audit are not covered by CI.
 
 Magnus under enterprise/connectors/magnus is an experimental MySQL proxy prototype. It is outside Compose and is not integrated with JumpServer authentication, authorization, session recording or audit. Do not use it for production access.
 
 ## Licensing and attribution
 
-Original deployment and integration files use GPL-3.0-or-later. Official JumpServer Community images and contents are provided by their publishers under applicable terms. This repository does not redistribute JumpServer source, image layers or JDBC archives. See LICENSE, NOTICE and THIRD_PARTY_LICENSES.md. Public distribution and trademark terms require review.
+Original deployment and integration files are licensed under GPL-3.0-only, matching the included license text. Runtime images are fetched from their publishers and are not redistributed by this source repository. See LICENSE, NOTICE and THIRD_PARTY_LICENSES.md for the current inventory and limitations. Image license inventories and trademark conditions require publisher/legal review; no blanket legal clearance is claimed.
 
-JumpServer and FIT2CLOUD identify upstream products. This project does not claim official status or endorsement.
+Upstream product names are used only to identify runtime dependencies. No upstream logos or graphics are included. This independent project makes no claim of official status or endorsement.
 
 ## Security
 
-This is an evaluation deployment, not a production-hardened distribution. See SECURITY.md.
+This is an evaluation deployment, not a production-hardened distribution. Magnus is an experimental prototype and not production ready. See SECURITY.md.
 
 ## Roadmap
 
