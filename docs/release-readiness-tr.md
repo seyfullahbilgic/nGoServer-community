@@ -31,8 +31,38 @@ Tag'ler açıklayıcı referans olarak durur; pull çözümlemesi digest'e bağl
 ## Güvenlik
 
 - Bu dalda CI ile çalışacak denetimler: Gitleaks tüm Git geçmişi ve working tree; Gosec ve Govulncheck Magnus; Trivy source dependency/secret/config; Trivy her immutable runtime image; CycloneDX SBOM.
-- Yerel Syft 1.57.2 CycloneDX çıktıları yedi image için üretildi; yaklaşık 39.272 bileşen kaydı içinde 1.136 kayıtta lisans metadata'sı vardı. Bu araç metadata kapsamı yaklaşık %2.9; eksik lisans metadata'sı lisanssızlık anlamına gelmez, ancak notices/SBOM inventory review tamamlanmadı.
-- Core image Trivy sonucu HIGH 651 ve CRITICAL 26 paket bulgusu. Bu paket varlığına dayalı eşleşmelerdir; uygulama çağrı zinciri ve deployment erişimi bazında henüz triage edilmedi. Kalan altı image sonuçları ve yeni CI sonuçları **beklemede**; bulgular temiz sayılamaz.
+- Syft 1.57.2 CycloneDX çıktıları yedi image için yerelde ve GitHub CI artifact'larında üretildi. Yerel 39.272 bileşen kaydının 1.136'sında lisans metadata'sı vardı (yaklaşık %2.9). Eksik lisans metadata'sı lisanssızlık anlamına gelmez, ancak notices/SBOM inventory review tamamlanmadı.
+- Trivy 0.68.2, CI image taramasında aşağıdaki yüksek/critical paket bulgularını raporladı. Bu sayılar paket-advisory eşleşmesidir; aynı CVE bir image'da birden çok pakete yansıyabilir. Tam kayıtlar CI artifact `trivy-runtime-image-reports` içinde (run `47530346975`).
+
+| Runtime image | HIGH eşleşme | CRITICAL eşleşme | Unique HIGH/CRITICAL CVE |
+| --- | ---: | ---: | ---: |
+| JumpServer Core | 651 | 26 | 467 |
+| KoKo | 179 | 0 | 73 |
+| Lion | 108 | 4 | 67 |
+| Chen | 81 | 11 | 52 |
+| Web | 58 | 0 | 16 |
+| PostgreSQL | 123 | 4 | 64 |
+| Redis | 22 | 1 | 10 |
+
+Bu tarama PR image-security job'ını bilerek **başarısız** kıldı; bulgular silinmedi veya genel suppression ile gizlenmedi. Kritik bulguların reachability triage özeti:
+
+| Image / affected package path | CVE (Trivy Critical) | Severity and reachability / exposure classification |
+| --- | --- | --- |
+| Core: `opt/jumpserver/.venv/lib/python3.14/site-packages/pillow-12.3.0.dist-info/METADATA` | `CVE-2026-112393`, `112398`, `112403`, `112900`, `96639` | Critical heap corruption / image decode / Ghostscript argument issues. Checked upstream CE source at v4.10.20 for direct `PIL` imports and did not find any; transitive/dynamic call path was not disproved. Remote exploitability is unverified; treat as potential risk until upstream proves unused or supplies fixed image. |
+| Core: `.../pyjwt-2.13.0.dist-info/METADATA` | `CVE-2026-102268` | Critical JWT signature verification issue. PyJWT appears through `adal`/MSAL dependency metadata; no direct PyJWT/ADAL imports or decode call were found in checked v4.10.20 source. The advisory requires a particular mixed-algorithm/public-key flow. Likely unreachable in inspected CE source, but image call graph was not fully proven. |
+| Core: `linux-libc-dev` | `CVE-2026-139281`, `143060`, `143150`, `99083`, `99362` | Critical kernel firewall/ksmbd/NFS/TCP findings attached to a kernel headers package. Containers use the host kernel; the image does not supply the running kernel. Classified as image-package false positives for exploitability; host kernel requires separate assessment. |
+| Core: `libmariadb*` and `mariadb-common` | `CVE-2026-44172`, `49261` | Critical SQL escaping / MariaDB server callback advisories. The image includes client/development packages; one issue is server-specific and neither advisory's affected function was shown reachable in this application. Keep as unresolved until upstream confirms package/function reachability. |
+| Core: `openssh-client` | `CVE-2026-60002` | Critical OpenSSH client use-after-free during host-key re-exchange. Relevant only if the image invokes this client against an untrusted SSH peer. The documented Compose SSH gateway is KoKo, not this package; no proof of Core invocation was obtained. Potentially unreachable, not cleared. |
+| Core: `certifi` | `CVE-2026-144304` | Critical CA distrust advisory. TLS consumers may be affected if they accept a chain rooted in the affected CA. Core uses outbound identity/provider connections; impact is not excluded, so treat as unresolved. |
+| Chen: `opt/chen/chen.jar/BOOT-INF/lib/spring-webmvc-6.2.18.jar` | `CVE-2026-47884`, `47890` | Critical Spring MVC XSLT RCE / SSE stream advisory. Component is present in Chen's embedded server; Chen is reachable on the Compose network but has no host-published port. Exact route reachability is unreviewed. Potential internal/app-mediated exposure; blocker. |
+| Chen: `opt/chen/chen.jar/BOOT-INF/lib/tomcat-embed-core-10.1.55.jar` | `CVE-2026-55276`, `65182`, `65637`, `65905`, `68525` | Critical Tomcat logging/security-constraint/SNI/DIGEST/FORM findings. Embedded server is internal-only in this Compose file, but app-mediated/internal exposure and route configuration have not been validated. Treat as unresolved; blocker. |
+| Chen: `opt/chen/chen.jar/BOOT-INF/lib/netty-handler-4.1.135.Final.jar` | `CVE-2026-75595` | Critical SNI routing bypass. Embedded service has no host port, but internal/app-mediated reachability remains unverified; blocker. |
+| Chen: `openjdk-21-jre-headless` | `CVE-2026-114820`, `114938`, `91403` | Critical JRE trust-store and AVX-512 memory-corruption advisories. Chen uses Java; the relevant input and host CPU preconditions were not tested. Trust-store issue can affect outbound TLS; unresolved. |
+| Lion: `libbrotli1`, `perl-base` | `CVE-2026-111497`, `13221`, `42496`, `8376` | Critical Brotli write and Perl parser/archive findings. `8376` specifies 32-bit builds and does not match this amd64 deployment; the remaining libraries' runtime call paths were not proven. Lion has no host-published port. Potentially unreachable package-level matches, still pending upstream triage. |
+| PostgreSQL: `zlib1g`, `stdlib`, `libsqlite3-0`, `libxml2` | `CVE-2023-45853`, `CVE-2025-68121`, `CVE-2025-7458`, `CVE-2026-6653` | Critical scanner matches include archive/Go TLS/SQLite/Windows libxml2 paths; those components are not known to serve a corresponding function in PostgreSQL. Exact Go binary and dependency call path were not established. Package-level matches, not verified exploits; retain pending upstream/package-level VEX review. |
+| Redis: `zlib1g` | `CVE-2023-45853` | Same archive-library package-level match as PostgreSQL. Redis runtime path not established; pending package-level VEX review. |
+
+- Trivy secret results for the seven images had no findings after the single, hash-verified python-ldap test-fixture path exception described above. All other image secrets remained scanned. The source-tree Gitleaks and Trivy secret scan were clean.
 - Trivy secret scan Core içindeki `/opt/jumpserver/.venv/lib/python3.14/site-packages/slapdtest/certs/server.key` dosyasını HIGH olarak buldu. SHA256 değeri `df296a558cfefdb4adb21c17484fdf5353902dbbf5daf661ab6a93479e9a4141`; upstream `python-ldap` 3.4.5 kaynak kodundaki test fixture ile birebir eşleşiyor. Upstream fixture README'si dosyanın test slapd server private key'i olduğunu belirtiyor. Bu kullanıcı credential'ı değil ve uygulamanın startup yapılandırmasında kullanılmıyor; ancak imajdan silinemediği için harici kullanım riski var. CI yalnızca bu dosya yolunu secret scan dışında bırakacak ve image digest içindeki dosya hash'ini doğrulayacak. Tüm vulnerability taramaları ve diğer image secret taramaları sürüyor. Sınıflandırma: bilinen test fixture false positive'i ve sınırlandırılmış upstream kalıntı riski.
 - Magnus Gosec `G115` iki bulgu verdi: `enterprise/connectors/magnus/internal/mysqlproto/packet.go:45` içindeki 3 bayt little-endian wire format dönüşümleri. Payload önceden `MaxPayload` ile `2^24-1` değerinde sınırlandığı için dönüşümler taşmıyor; kodu alt 8 bitleri açıkça maskelenecek şekilde değiştirdim ve 0x12345 sınır örneği testi ekledim. Bu bulgular ilk CI sürümünde gerçek integer overflow değil, sınırlamayı statik analiz aracının çıkaramamasıydı; düzeltme sonrası Gosec sonucu bekleniyor.
 - Gözden geçirilmesi zorunlu yüzeyler: authentication/RBAC, SSH host key validation, session isolation, credential storage, OIDC/MFA, injection/SSRF ve container privileges. Bu repo JumpServer uygulama kodunu içermediğinden bu denetim upstream image için kaynak-kod düzeyinde yapılmış değildir.
@@ -43,8 +73,9 @@ Tag'ler açıklayıcı referans olarak durur; pull çözümlemesi digest'e bağl
 
 Workflow'un gerçek job adları: `Experimental Magnus tests`, `Compose smoke test`, `Security scans`, `Dependency Review` (PR), `Image security and SBOM`.
 
-- Önceden `main` üzerinde `Community checks` run `47527752247` ve `47527655380` success durumundaydı. Bunlar yeni security workflow'un kontrolleri değildir.
-- Bu dalın kontrol sonuçları PR açılana ve GitHub Actions tamamlanana kadar beklemede.
+- Önceden `main` üzerindeki `Community checks` run'ları `47527752247` ve `47527655380` başarılıydı.
+- PR run `47530346975` (6a523cb): Magnus tests/build **pass**, Compose smoke **pass**, Security scans **pass**, Dependency Review **skipped** (private plan), Image security and SBOM **fail** (HIGH/CRITICAL bulgular nedeniyle); SBOM ve scan raporu artifact'ları üretildi.
+- Son rapor değişikliklerini içeren commit `c8a4a8a` için yeni run `47530529853` çalışıyordu; son SHA'nın tamamlanmış sonucu ayrıca doğrulanmalıdır.
 - Dependabot alerts ve security updates API üzerinden etkinleştirildi. Private repo alerts endpoint'i 204 döndürdü.
 - Private repo branch protection ayarı GitHub Free planında API 403 ile reddedildi: Pro'ya yükseltme veya repository'yi public yapma uyarısı. Secret scanning/push protection etkinleştirme API'si HTTP 422 `Secret scanning is not available for this repository` yanıtı verdi. Ücretli özellikleri public olmadan etkinleştirilmiş gibi göstermiyoruz.
 - GitHub `Dependency Review` action bu private repo'da çalıştırılınca `Dependency review is not supported on this repository` hatası verdi; mevcut plan Advanced Security/dependency graph erişimi sağlamıyor. Workflow job'ı private görünürlükte skip edilecek, public PR'de etkin olacak. Private PR'deki Go vuln scan ve Trivy vuln scan ayrı kontrollerdir; bu, GitHub Dependency Review'in yerine geçtiği anlamına gelmez.
@@ -58,7 +89,7 @@ Yayınlanabilir kaynak adayı: GPLv3-orijinal Compose/env template ve deneysel M
 
 1. **Marka koşulu / hukuki belirsizlik:** FIT2CLOUD Community lisansında marka ve ürün adı kullanımına ilişkin kısıt nedeniyle public README/Compose kullanımının koşullara uygunluğu belirlenmedi. Yazılı izin ya da hukuk incelemesi olmadan repository private kalır.
 2. **Runtime image lisans envanteri:** Yerelde CycloneDX SBOM üretildi, ancak metadata lisans kapsamı yaklaşık %2.9 ve image notice'larıyla eşleştirme yapılmadı. CI artifact'ları henüz incelenmedi. Her imajdaki lisans/notice ve upstream kaynak bilgisi doğrulanmalı. Yalnızca SBOM üretimi yeterli değil.
-3. **Güvenlik sonuçları:** Core'daki HIGH 651 / CRITICAL 26 Trivy paket eşleşmelerinin reachability triage'ı ve diğer altı image sonuçları bekliyor. Gerçek, erişilebilir kritik/yüksek açıklarda upstream image güncellemesi test edilerek uygulanmalı. Bu triage tamamlanana kadar yayın engelli kalır. CI image secret scan'in tek istisnası hash'i doğrulanan python-ldap test key path'idir.
+3. **Güvenlik sonuçları:** Yedi image'da toplam 1.222 HIGH ve 46 CRITICAL package-advisory eşleşmesi var. Özellikle Chen Spring/Tomcat/Netty ve Core TLS/trust/image-codec bileşenlerinin reachable akışları upstream ile doğrulanmalı, gerekli upstream image düzeltmesi uygulanıp tekrar taranmalı. CI bu yüzden fail olur. Bu triage ve düzeltme tamamlanana kadar yayın engelli kalır. CI image secret scan'in tek istisnası hash'i doğrulanan python-ldap test key path'idir.
 4. **GitHub feature erişimi:** Private repo branch protection, secret scanning, push protection ve Dependency Review plan kısıtları nedeniyle etkin değil. Dependabot alerts/security updates açık; diğer kontroller public repo erişiminde etkinleştirilip doğrulanmalı.
 
 Bu rapor hukuki uygunluk garantisi vermez. Engeller kapanana kadar repo private tutulmalı; PR merge, public visibility ve release oluşturulmamalıdır.
