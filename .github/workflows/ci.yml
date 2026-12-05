@@ -1,0 +1,52 @@
+name: Community checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  magnus:
+    name: Experimental Magnus tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - run: go test ./...
+        working-directory: enterprise/connectors/magnus
+      - run: go build ./...
+        working-directory: enterprise/connectors/magnus
+
+  compose:
+    name: Compose smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and start
+        working-directory: deploy
+        run: |
+          umask 077
+          cp .env.example .env
+          for entry in SECRET_KEY:24 BOOTSTRAP_TOKEN:12 DB_PASSWORD:24 REDIS_PASSWORD:24; do
+            key=${entry%:*}
+            value=$(openssl rand -hex "${entry#*:}")
+            sed -i "s/^${key}=.*/${key}=${value}/" .env
+          done
+          docker compose config --quiet
+          docker compose up -d --wait --wait-timeout 300
+      - name: Check gateway and restart
+        working-directory: deploy
+        run: |
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --output /dev/null http://127.0.0.1:8080/api/health/
+          curl --fail --silent --show-error --location --output /dev/null http://127.0.0.1:8080/
+          docker compose restart web
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --output /dev/null http://127.0.0.1:8080/api/health/
+      - name: Cleanup
+        if: always()
+        working-directory: deploy
+        run: test ! -f .env || docker compose down --volumes --remove-orphans
