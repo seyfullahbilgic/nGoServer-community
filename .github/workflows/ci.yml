@@ -83,7 +83,9 @@ jobs:
 
   dependency-review:
     name: Dependency Review
-    if: github.event_name == 'pull_request'
+    # GitHub's Dependency Review service requires repository features unavailable
+    # on this private/free plan. Keep this enabled for every public PR.
+    if: github.event_name == 'pull_request' && github.repository_visibility == 'public'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -124,14 +126,35 @@ jobs:
             docker pull "$image"
             syft "$image" -o cyclonedx-json="sbom/${safe}.cdx.json"
           done
+          # The Core image includes python-ldap's published slapdtest server.key,
+          # a test-only fixture. Confirm its upstream fixture hash before excluding
+          # only this exact file from secret scanning. All image vulnerability
+          # scans and all other secret scans remain enabled.
+          fixture=/opt/jumpserver/.venv/lib/python3.14/site-packages/slapdtest/certs/server.key
+          fixture_sha=$(docker run --rm --entrypoint sha256sum "${images[2]}" "$fixture" | cut -d ' ' -f1)
+          test "$fixture_sha" = 'df296a558cfefdb4adb21c17484fdf5353902dbbf5daf661ab6a93479e9a4141'
+          mkdir -p scan-results
+          failed=0
           for image in "${images[@]}"; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/" aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7 image --severity HIGH,CRITICAL --exit-code 1 "$image"
+            name=${image%%:*}
+            safe=${name//\//-}
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/" aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7 image --scanners vuln --severity HIGH,CRITICAL --format json --exit-code 1 "$image" > "scan-results/${safe}.vuln.json" || failed=1
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/" aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7 image --scanners secret --severity HIGH,CRITICAL --format json --exit-code 1 --skip-files "$fixture" "$image" > "scan-results/${safe}.secret.json" || failed=1
           done
+          exit "$failed"
       - name: Upload CycloneDX SBOMs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: runtime-image-sboms
           path: sbom/*.cdx.json
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Upload Trivy image scan reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trivy-runtime-image-reports
+          path: scan-results/*.json
           if-no-files-found: warn
           retention-days: 90
