@@ -118,7 +118,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: jumpserver/web:v4.10.20-ce@sha256:661fd307cca43b9ec2751049593d49de888f70e93e4c7d4d129644f7f36d55f0
+    image: jumpserver/web:v5.2.1-ce@sha256:2eb0d144bd596aa5c2462ab665033dad4ed5c811f7d737943b3ae88de078ff7a
     environment:
       CORE_HOST: http://core:8080
     volumes:
