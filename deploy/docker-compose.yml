@@ -76,7 +76,7 @@ services:
     restart: unless-stopped
 
   koko:
-    image: jumpserver/koko:v4.10.20-ce@sha256:d73c38774599dee3e0ace1d0195263c5ea8f73d9e44864d647f7f632d6d5f5f7
+    image: jumpserver/koko:v5.2.1-ce@sha256:44d2582fb026e9a9a3391f09df0e994b888fb960ae2f14e6db52892a221ad8ef
     environment:
       CORE_HOST: http://core:8080
       BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:?Generate BOOTSTRAP_TOKEN before starting Compose}
