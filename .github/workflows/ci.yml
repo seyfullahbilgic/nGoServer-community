@@ -143,7 +143,16 @@ jobs:
                 fixture_args=(--skip-files "$fixture")
               fi
             fi
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/" aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7 image --scanners secret --severity HIGH,CRITICAL --format json --exit-code 1 "${fixture_args[@]}" "$image" > "scan-results/${safe}.secret.json" || failed=1
+            raw_report=$(mktemp)
+            chmod 600 "$raw_report"
+            if docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/" aquasec/trivy@sha256:05d0126976bdedcd0782a0336f77832dbea1c81b9cc5e4b3a5ea5d2ec863aca7 image --scanners secret --severity HIGH,CRITICAL --format json --exit-code 1 "${fixture_args[@]}" "$image" > "$raw_report"; then
+              secret_scan_status=0
+            else
+              secret_scan_status=$?
+            fi
+            python3 tools/redact_trivy_secrets.py "$raw_report" "scan-results/${safe}.secret.json"
+            rm -f "$raw_report"
+            if [[ "$secret_scan_status" -ne 0 ]]; then failed=1; fi
           done
           exit "$failed"
       - name: Upload CycloneDX SBOMs
